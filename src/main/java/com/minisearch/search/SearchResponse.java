@@ -61,5 +61,13 @@ public class SearchResponse {
     public void setResults(List<SearchResultItem> results) {
         this.results = results;
     }
+
+    public List<SearchResultItem> getItems() {
+        return results;
+    }
+
+    public void setItems(List<SearchResultItem> items) {
+        this.results = items;
+    }
 }
 

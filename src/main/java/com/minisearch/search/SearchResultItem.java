@@ -28,6 +28,14 @@ public class SearchResultItem {
         this.pageId = pageId;
     }
 
+    public Long getId() {
+        return pageId;
+    }
+
+    public void setId(Long id) {
+        this.pageId = id;
+    }
+
     public String getUrl() {
         return url;
     }

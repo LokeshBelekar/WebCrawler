@@ -7,6 +7,7 @@ export default function SearchPage() {
   const [size] = useState(10);
   const [searchResponse, setSearchResponse] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [expandedMath, setExpandedMath] = useState({});
@@ -44,16 +45,20 @@ export default function SearchPage() {
   }, []);
 
   const handleSearch = (targetQuery = query, targetPage = 0) => {
-    if (!targetQuery.trim()) return;
+    if (!targetQuery || !targetQuery.trim()) {
+      setErrorMessage('Please enter search terms first.');
+      return;
+    }
 
     setLoading(true);
+    setErrorMessage('');
     setShowSuggestions(false);
     setPage(targetPage);
     const startTime = performance.now();
 
     fetch(`/api/search?q=${encodeURIComponent(targetQuery.trim())}&page=${targetPage}&size=${size}`)
       .then((res) => {
-        if (!res.ok) throw new Error('Search failed');
+        if (!res.ok) throw new Error(`Search failed with status ${res.status}`);
         return res.json();
       })
       .then((data) => {
@@ -61,7 +66,10 @@ export default function SearchPage() {
         const elapsed = Math.round(performance.now() - startTime);
         setSearchLatency(elapsed < 1 ? 2 : elapsed);
       })
-      .catch((err) => console.error(err))
+      .catch((err) => {
+        console.error('Search error:', err);
+        setErrorMessage(err.message || 'Unable to connect to search service.');
+      })
       .finally(() => setLoading(false));
   };
 
@@ -170,6 +178,13 @@ export default function SearchPage() {
         </div>
       )}
 
+      {/* Error Message */}
+      {errorMessage && (
+        <div className="alert-box" style={{ background: '#fef2f2', borderColor: '#fecaca', color: '#b91c1c', maxWidth: '720px', margin: '0 auto 1.5rem' }}>
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
       {/* Search Results List */}
       <div className="results-container">
         {loading && (
@@ -179,7 +194,7 @@ export default function SearchPage() {
           </div>
         )}
 
-        {!loading && searchResponse && searchResponse.items.length === 0 && (
+        {!loading && searchResponse && (!searchResponse.results || searchResponse.results.length === 0) && (!searchResponse.items || searchResponse.items.length === 0) && (
           <div className="empty-results-card">
             <Layers size={36} className="text-muted" />
             <h3>No Documents Matched This Query</h3>
@@ -189,12 +204,13 @@ export default function SearchPage() {
 
         {!loading &&
           searchResponse &&
-          searchResponse.items.map((item, idx) => {
-            const isMathOpen = !!expandedMath[item.id];
-            const scoreFormatted = item.score.toFixed(3);
+          (searchResponse.results || searchResponse.items || []).map((item, idx) => {
+            const itemId = item.pageId || item.id || idx;
+            const isMathOpen = !!expandedMath[itemId];
+            const scoreFormatted = (item.score || 0).toFixed(3);
 
             return (
-              <div key={item.id} className="result-card">
+              <div key={itemId} className="result-card">
                 <div className="result-card-header">
                   <div className="result-rank-badge">#{idx + 1 + page * size}</div>
                   <a
@@ -219,7 +235,7 @@ export default function SearchPage() {
 
                   <button
                     className="btn-math-toggle"
-                    onClick={() => toggleMath(item.id)}
+                    onClick={() => toggleMath(itemId)}
                   >
                     <Calculator size={13} />
                     <span>{isMathOpen ? 'Hide BM25 Breakdown' : 'Inspect BM25 Math'}</span>
@@ -229,7 +245,7 @@ export default function SearchPage() {
                 {/* Mathematical Inspection Drawer */}
                 {isMathOpen && (
                   <div className="math-drawer">
-                    <div className="drawer-title">BM25 Component Derivation for Document #{item.id}:</div>
+                    <div className="drawer-title">BM25 Component Derivation for Document #{itemId}:</div>
                     <div className="drawer-grid">
                       <div className="drawer-col">
                         <span className="drawer-label">Total Score</span>
